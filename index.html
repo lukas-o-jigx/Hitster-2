@@ -245,6 +245,7 @@ function onYouTubeIframeAPIReady(){
       onError:e=>{
         setIcon(false);
         const c = CARDS[current-1];
+        window.__ytFailed = current;
         if(spAuth && cardMode!=="sp-fallback"){ cardMode = "sp-fallback"; status("YouTube video nejde – zkouším Spotify…"); spPlayCurrent(false).catch(()=>{}); return; }
         status(`Tohle video nejde přehrát naslepo. <a class="ext" href="https://www.youtube.com/watch?v=${c.v}" target="_blank" rel="noopener">Otevřít na YouTube</a> (ukáže název).`, true);
       }
@@ -263,7 +264,7 @@ function startTick(){
 
 $("play").onclick = ()=>{
   keepAwake(); maskMedia();
-  if(src==="sp" && cardMode!=="yt"){ if(spPlaying) spPause(); else spPlayCurrent(false).catch(e=>status("Spotify chyba: "+e.message,true)); return; }
+  if(src==="sp" && cardMode!=="yt"){ if(spPlaying) spPause(); else spPlayCurrent(false).catch(e=>ytFallback(current, "Spotify chyba")); return; }
   if(!ready){ pendingPlay = true; status("Načítám přehrávač…"); return; }
   if(!current) return;
   const want = CARDS[current-1].v;
@@ -281,7 +282,7 @@ function autoPlay(){
   if(src==="sp" && !spAuth) return;
   setTimeout(()=>{ try{ $("play").onclick(); if(src==="yt") ytNudge(); }catch(e){} }, 150);
 }
-$("restart").onclick = ()=>{ if(src==="sp" && cardMode!=="yt"){ spPlayCurrent(true).catch(e=>status("Spotify chyba: "+e.message,true)); return; } if(ready){ player.seekTo(0,true); player.playVideo(); } };
+$("restart").onclick = ()=>{ if(src==="sp" && cardMode!=="yt"){ spPlayCurrent(true).catch(e=>ytFallback(current, "Spotify chyba")); return; } if(ready){ player.seekTo(0,true); player.playVideo(); } };
 $("fwd").onclick = async ()=>{
   if(!current) return;
   if(src==="sp" && cardMode!=="yt"){
@@ -492,6 +493,14 @@ async function spFind(n, force){
   return null;
 }
 function devParam(){ const d = ls.get("spDev"); return d ? "?device_id="+encodeURIComponent(d) : ""; }
+function ytFallback(n, why){
+  // Spotify failed for whatever reason -> play the card from YouTube so the game never stops
+  if(!CARDS[n-1] || !CARDS[n-1].v || window.__ytFailed===n){ status("Tahle karta teď nejde pustit ani přes Spotify, ani přes YouTube – vezmi další kartu a napiš mi její číslo.", true); return; }
+  cardMode = "yt";
+  if(ready){ player.loadVideoById(ytVid(CARDS[n-1].v, cardStart)); ytNudge(); }
+  else pendingPlay = true;
+  setTimeout(()=>{ const st = ready && player.getPlayerState ? player.getPlayerState() : -1; if(st===YT.PlayerState.PLAYING) status("Hraje z YouTube (" + (why||"Spotify nejde") + ")"); }, 1200);
+}
 async function spPlayCurrent(fromStart){
   const n = current;
   status("Hledám na Spotify…");
@@ -506,9 +515,9 @@ async function spPlayCurrent(fromStart){
   if(!r.ok && r.status !== 202){
     // stale/missing device (404), Spotify hiccup (502/503) or restricted -> pick a device, wake it, retry
     let firstErr = ""; try{ const j = await r.clone().json(); firstErr = (j.error && (j.error.reason||j.error.message))||""; }catch(e){}
-    if(r.status===403 && /PREMIUM/i.test(firstErr)){ status("Tenhle Spotify účet nemá Premium – Spotify bez Premium nedovolí přehrávání ovládat. Přepni v ⚙ na YouTube.", true); return; }
+    if(r.status===403 && /PREMIUM/i.test(firstErr)){ ytFallback(n, "účet nemá Spotify Premium"); return; }
     const dr = await api("GET","/me/player/devices");
-    if(dr.status===403){ status("Tenhle Spotify účet není v aplikaci povolený. Majitel ho musí přidat na developer.spotify.com → Hitster CZ → User Management (jméno + e-mail účtu). Mezitím přepni v ⚙ na YouTube.", true); return; }
+    if(dr.status===403){ ytFallback(n, "účet není povolený pro Spotify"); return; }
     const ds = dr.ok ? ((await dr.json()).devices||[]).filter(d=>!d.is_restricted) : [];
     if(!ds.length){ ls.set("spDev", null); let who=""; try{ const me = await api("GET","/me"); if(me.ok){ const j = await me.json(); who = j.display_name || j.id; if(j.product && j.product!=="premium") who += " (nemá Premium!)"; } }catch(e){}
       const msg = 'Spotify nevidí žádné zařízení' + (who ? ' u účtu <b>'+who+'</b>' : '') + '. <a class="ext" href="spotify:">Otevři aplikaci Spotify</a> (stejný účet!), pusť v ní cokoli a ťukni na desku znovu.';
@@ -526,7 +535,7 @@ async function spPlayCurrent(fromStart){
     }
     if(!r.ok && r.status !== 202 && !resume){ spCur = null; }
   }
-  if(!r.ok && r.status !== 202){ let m=""; try{ m=(await r.json()).error.message; }catch(e){} status(r.status>=500 ? 'Spotify neodpovídá. <a class="ext" href="spotify:">Otevři aplikaci Spotify</a>, pusť v ní cokoli, vrať se a ťukni znovu.' : "Spotify: " + (m||r.status), true); return; }
+  if(!r.ok && r.status !== 202){ ytFallback(n, "Spotify neodpovídá"); return; }
   if(spCur !== hit.u || fromStart){ spPos = posMs; }
   spCur = hit.u; spDur = hit.d; spT0 = Date.now(); spPlaying = true;
   setIcon(true); status("Hraje… Kdy to vyšlo?"); keepAwake(); startSpTick();
