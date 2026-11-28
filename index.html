@@ -221,7 +221,9 @@ function loadCard(n){
 /* keep screen on + mask lock-screen media info */
 let wakeLock=null;
 async function keepAwake(){ try{ if('wakeLock' in navigator && !wakeLock){ wakeLock=await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>{wakeLock=null;}); } }catch(e){} }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && window.__retrySp && src==="sp" && current){ window.__retrySp = false; setTimeout(()=>{ try{ if(ready && player.pauseVideo) player.pauseVideo(); }catch(e){} cardMode = null; spPlayCurrent(false).catch(()=>{}); }, 1500); } });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && window.__retrySp && src==="sp" && current){ window.__retrySp = false; (async()=>{ status("Čekám na Spotify…");
+      for(let k=0;k<6;k++){ await new Promise(z=>setTimeout(z,1500)); try{ const d = await api("GET","/me/player/devices"); if(d.ok && ((await d.json()).devices||[]).length) break; }catch(e){} }
+      try{ if(ready && player.pauseVideo) player.pauseVideo(); }catch(e){} cardMode = null; spPlayCurrent(false).catch(()=>{}); })(); } });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && $("record").classList.contains('playing')) keepAwake(); });
 function maskMedia(){
   try{ if('mediaSession' in navigator){
@@ -520,7 +522,7 @@ async function spPlayCurrent(fromStart){
     if(dr.status===403){ ytFallback(n, "účet není povolený pro Spotify"); return; }
     const ds = dr.ok ? ((await dr.json()).devices||[]).filter(d=>!d.is_restricted) : [];
     if(!ds.length){ ls.set("spDev", null); let who=""; try{ const me = await api("GET","/me"); if(me.ok){ const j = await me.json(); who = j.display_name || j.id; if(j.product && j.product!=="premium") who += " (nemá Premium!)"; } }catch(e){}
-      const msg = 'Spotify nevidí žádné zařízení' + (who ? ' u účtu <b>'+who+'</b>' : '') + '. <a class="ext" href="spotify:">Otevři aplikaci Spotify</a> (stejný účet!), pusť v ní cokoli a ťukni na desku znovu.';
+      const msg = 'Spotify u účtu' + (who ? ' <b>'+who+'</b>' : '') + ' spí. <a class="ext" href="spotify:track:2ENBkBFljhgXO9RR3kBsyb">Otevři Spotify</a> → ťukni tam na ▶ (hraje ticho) → vrať se sem, písnička naskočí sama.';
       window.__retrySp = true;
       if(CARDS[n-1].v && ready){ cardMode = "yt"; player.loadVideoById(ytVid(CARDS[n-1].v, cardStart)); setTimeout(()=>status("Hraju zatím z YouTube. " + msg), 50); ytNudge(); return; }
       status(msg, true); return; }
