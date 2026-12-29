@@ -531,7 +531,7 @@ async function spPlayCurrent(fromStart){
         try{ const d2 = await api("GET","/me/player/devices"); if(d2.ok) ds = ((await d2.json()).devices||[]).filter(d=>!d.is_restricted); }catch(e){}
       }
     }
-    if(!ds.length){ ls.set("spDev", null); let who=""; try{ const me = await api("GET","/me"); if(me.ok){ const j = await me.json(); who = j.display_name || j.id; if(j.product && j.product!=="premium") who += " (nemá Premium!)"; } }catch(e){}
+    if(!ds.length){ ls.set("spDev", null); let who=""; try{ const me = await api("GET","/me"); if(me.ok){ const j = await me.json(); who = (j.display_name ? j.display_name+' – ' : '') + 'ID účtu: '+j.id; if(j.product && j.product!=="premium") who += " (nemá Premium!)"; } }catch(e){}
       const msg = 'Web je přihlášený jako' + (who ? ' <b>'+who+'</b>' : ' jiný účet') + ' a pod tímhle účtem nevidím žádný zapnutý Spotify. Pokud ti Spotify v telefonu hraje, je v aplikaci Spotify nejspíš <b>jiný účet</b> – zkontroluj v aplikaci Spotify (profil) nebo se tady v ⚙ odhlas a přihlas tím samým. Jinak: <a class="ext" href="spotify:track:2ENBkBFljhgXO9RR3kBsyb">Otevři Spotify</a> → ▶ → vrať se sem.';
       window.__retrySp = true;
       if(CARDS[n-1].v && ready){ cardMode = "yt"; player.loadVideoById(ytVid(CARDS[n-1].v, cardStart)); setTimeout(()=>status("Hraju zatím z YouTube. " + msg), 50); ytNudge(); return; }
@@ -598,7 +598,7 @@ async function loadDevices(){
   }catch(e){}
   try{
     const me = await api("GET","/me");
-    if(me.ok){ const j = await me.json(); $("spState").textContent = "Přihlášeno jako: " + (j.display_name || j.id) + (j.product ? (j.product==="premium" ? " · Premium ✓" : " · BEZ Premium – Spotify tu hrát nepůjde, použij YouTube") : "") + " (v aplikaci Spotify musí být stejný účet)"; }
+    if(me.ok){ const j = await me.json(); $("spState").textContent = "Přihlášeno jako: " + (j.display_name ? j.display_name+" · " : "") + "ID účtu: " + j.id + (j.product ? (j.product==="premium" ? " · Premium ✓" : " · BEZ Premium – Spotify tu hrát nepůjde, použij YouTube") : "") + " (v aplikaci Spotify musí být stejný účet)"; }
   }catch(e){}
 }
 function renderSettings(){
